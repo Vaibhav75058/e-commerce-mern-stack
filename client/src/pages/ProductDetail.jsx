@@ -76,7 +76,7 @@ const ProductDetail = () => {
             marginBottom: '1rem',
           }}>
             <p style={{ margin: '0.3rem 0' }}><strong>Brand:</strong> {product.brand}</p>
-            <p style={{ margin: '0.3rem 0' }}><strong>Category:</strong> {product.category}</p>
+            <p style={{ margin: '0.3rem 0' }}><strong>Category:</strong> {typeof product.category === 'object' && product.category !== null ? product.category.name : product.category}</p>
             <p style={{ margin: '0.3rem 0' }}><strong>Rating:</strong> ⭐ {product.rating} ({product.numReviews} reviews)</p>
             <p style={{ margin: '0.3rem 0' }}>
               <strong>Status:</strong>{' '}

@@ -66,8 +66,25 @@ const HeroBanner = () => {
   );
 };
 
+const getCategoryName = (cat) => {
+  if (!cat) return 'Uncategorized';
+  if (typeof cat === 'object') return cat.name || 'Uncategorized';
+  return String(cat);
+};
+
 const ProductCard = ({ product }) => {
   const [hovered, setHovered] = useState(false);
+  const fallbackImage = 'https://images.unsplash.com/photo-1560343090-f0409e92791a?w=500';
+  const initialImg = product.image && !product.image.startsWith('file://') ? product.image : fallbackImage;
+  const [imgSrc, setImgSrc] = useState(initialImg);
+
+  useEffect(() => {
+    const validImg = product.image && !product.image.startsWith('file://') ? product.image : fallbackImage;
+    setImgSrc(validImg);
+  }, [product.image]);
+
+  const catName = getCategoryName(product.category);
+
   return (
     <Link to={`/product/${product._id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
       <div
@@ -84,8 +101,9 @@ const ProductCard = ({ product }) => {
         }}>
         <div style={{ position: 'relative', overflow: 'hidden', height: '220px' }}>
           <img
-            src={product.image}
+            src={imgSrc}
             alt={product.name}
+            onError={() => setImgSrc(fallbackImage)}
             style={{
               width: '100%',
               height: '100%',
@@ -124,16 +142,16 @@ const ProductCard = ({ product }) => {
           )}
         </div>
         <div style={{ padding: '1rem' }}>
-          <p style={{ color: '#e94560', fontSize: '11px', fontWeight: '600', margin: '0 0 4px', textTransform: 'uppercase' }}>{product.brand}</p>
+          <p style={{ color: '#e94560', fontSize: '11px', fontWeight: '600', margin: '0 0 4px', textTransform: 'uppercase' }}>{product.brand || catName}</p>
           <h3 style={{ margin: '0 0 6px', fontSize: '0.95rem', fontWeight: '600', color: '#1a1a2e', lineHeight: '1.4' }}>
-            {product.name.length > 35 ? product.name.slice(0, 35) + '...' : product.name}
+            {product.name && product.name.length > 35 ? product.name.slice(0, 35) + '...' : product.name}
           </h3>
           <div style={{ display: 'flex', alignItems: 'center', gap: '4px', margin: '0 0 8px' }}>
-            <span style={{ color: '#f4a261', fontSize: '13px' }}>{'★'.repeat(Math.round(product.rating))}{'☆'.repeat(5 - Math.round(product.rating))}</span>
-            <span style={{ color: '#888', fontSize: '12px' }}>({product.numReviews})</span>
+            <span style={{ color: '#f4a261', fontSize: '13px' }}>{'★'.repeat(Math.round(product.rating || 5))}{'☆'.repeat(5 - Math.round(product.rating || 5))}</span>
+            <span style={{ color: '#888', fontSize: '12px' }}>({product.numReviews || 0})</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <p style={{ color: '#e94560', fontWeight: '700', fontSize: '1.2rem', margin: 0 }}>₹{product.price.toLocaleString()}</p>
+            <p style={{ color: '#e94560', fontWeight: '700', fontSize: '1.2rem', margin: 0 }}>₹{(product.price || 0).toLocaleString()}</p>
             <span style={{ background: '#e8f5e9', color: '#2e7d32', fontSize: '11px', padding: '3px 8px', borderRadius: '4px', fontWeight: '500' }}>Free Delivery</span>
           </div>
         </div>
@@ -168,7 +186,8 @@ const Home = () => {
 
   useEffect(() => {
     if (products.length > 0) {
-      const uniqueCategories = ['All', ...new Set(products.map((p) => p.category))];
+      const rawCats = products.map((p) => getCategoryName(p.category)).filter(Boolean);
+      const uniqueCategories = ['All', ...new Set(rawCats)];
       setCategories(uniqueCategories);
     }
   }, [products]);
@@ -191,22 +210,26 @@ const Home = () => {
   };
 
   const filteredProducts = products
-    .filter((p) => selectedCategory === 'All' || p.category === selectedCategory)
-    .filter((p) => p.price <= priceRange)
+    .filter((p) => {
+      const catName = getCategoryName(p.category);
+      return selectedCategory === 'All' || catName === selectedCategory;
+    })
+    .filter((p) => (p.price || 0) <= priceRange)
     .filter((p) => {
       if (!search) return true;
       const s = search.toLowerCase();
+      const catName = getCategoryName(p.category).toLowerCase();
       return (
-        p.name.toLowerCase().includes(s) ||
-        p.category.toLowerCase().includes(s) ||
-        p.brand.toLowerCase().includes(s) ||
-        p.description.toLowerCase().includes(s)
+        (p.name || '').toLowerCase().includes(s) ||
+        catName.includes(s) ||
+        (p.brand || '').toLowerCase().includes(s) ||
+        (p.description || '').toLowerCase().includes(s)
       );
     })
     .sort((a, b) => {
-      if (sortBy === 'price-low') return a.price - b.price;
-      if (sortBy === 'price-high') return b.price - a.price;
-      if (sortBy === 'rating') return b.rating - a.rating;
+      if (sortBy === 'price-low') return (a.price || 0) - (b.price || 0);
+      if (sortBy === 'price-high') return (b.price || 0) - (a.price || 0);
+      if (sortBy === 'rating') return (b.rating || 0) - (a.rating || 0);
       return 0;
     });
 
@@ -220,7 +243,7 @@ const Home = () => {
 
       <div style={{ background: '#f8f8f8', padding: '0.8rem 2rem', borderBottom: '1px solid #eee', display: 'flex', gap: '1rem', overflowX: 'auto' }}>
         {categories.map((cat) => (
-          <button key={cat} onClick={() => setSelectedCategory(cat)} style={{
+          <button key={typeof cat === 'string' ? cat : String(cat)} onClick={() => setSelectedCategory(cat)} style={{
             padding: '0.4rem 1.2rem',
             borderRadius: '20px',
             border: 'none',
@@ -232,7 +255,7 @@ const Home = () => {
             whiteSpace: 'nowrap',
             boxShadow: '0 1px 4px rgba(0,0,0,0.1)',
           }}>
-            {cat}
+            {typeof cat === 'string' ? cat : String(cat)}
           </button>
         ))}
       </div>
@@ -257,21 +280,24 @@ const Home = () => {
 
           <div style={{ background: 'white', borderRadius: '12px', padding: '1.5rem', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', marginBottom: '1rem' }}>
             <h3 style={{ margin: '0 0 1rem', color: '#1a1a2e', fontSize: '1rem' }}>📂 Category</h3>
-            {categories.map((cat) => (
-              <div key={cat} onClick={() => setSelectedCategory(cat)} style={{
-                padding: '0.5rem 0.8rem',
-                borderRadius: '8px',
-                cursor: 'pointer',
-                background: selectedCategory === cat ? '#fff0f3' : 'transparent',
-                color: selectedCategory === cat ? '#e94560' : '#555',
-                fontWeight: selectedCategory === cat ? '600' : '400',
-                fontSize: '0.9rem',
-                marginBottom: '4px',
-                borderLeft: selectedCategory === cat ? '3px solid #e94560' : '3px solid transparent',
-              }}>
-                {cat}
-              </div>
-            ))}
+            {categories.map((cat) => {
+              const catLabel = typeof cat === 'string' ? cat : String(cat);
+              return (
+                <div key={catLabel} onClick={() => setSelectedCategory(catLabel)} style={{
+                  padding: '0.5rem 0.8rem',
+                  borderRadius: '8px',
+                  cursor: 'pointer',
+                  background: selectedCategory === catLabel ? '#fff0f3' : 'transparent',
+                  color: selectedCategory === catLabel ? '#e94560' : '#555',
+                  fontWeight: selectedCategory === catLabel ? '600' : '400',
+                  fontSize: '0.9rem',
+                  marginBottom: '4px',
+                  borderLeft: selectedCategory === catLabel ? '3px solid #e94560' : '3px solid transparent',
+                }}>
+                  {catLabel}
+                </div>
+              );
+            })}
           </div>
 
           <div style={{ background: 'white', borderRadius: '12px', padding: '1.5rem', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', marginBottom: '1rem' }}>

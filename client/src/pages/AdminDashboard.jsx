@@ -278,7 +278,7 @@ const AdminDashboard = () => {
                       <img src={product.image} alt={product.name} style={{ width: '50px', height: '50px', objectFit: 'cover', borderRadius: '6px' }} />
                     </td>
                     <td style={{ padding: '0.8rem', fontSize: '0.9rem', fontWeight: '500' }}>{product.name}</td>
-                    <td style={{ padding: '0.8rem' }}>{product.category}</td>
+                    <td style={{ padding: '0.8rem' }}>{typeof product.category === 'object' && product.category !== null ? product.category.name : product.category}</td>
                     <td style={{ padding: '0.8rem', color: '#e94560', fontWeight: '600' }}>₹{product.price.toLocaleString()}</td>
                     <td style={{ padding: '0.8rem' }}>
                       <span style={{
