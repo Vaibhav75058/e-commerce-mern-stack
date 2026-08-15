@@ -1,0 +1,10 @@
+{
+  "name": "shopease-root",
+  "version": "1.0.0",
+  "description": "Root package.json for Render deployment",
+  "main": "server/index.js",
+  "scripts": {
+    "build": "npm install --prefix server",
+    "start": "node server/index.js"
+  }
+}
