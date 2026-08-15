@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import axios from "axios";
+import { API_BASE_URL } from "../config";
 
 const ChatBot = () => {
 
@@ -28,7 +29,7 @@ const ChatBot = () => {
         try {
 
             const res = await axios.post(
-                "https://e-commerce-mern-stack-0okr.onrender.com/api/chat",
+                `${API_BASE_URL}/api/chat`,
                 {
                     message
                 }

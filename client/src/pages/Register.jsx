@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
+import { API_BASE_URL } from '../config';
 
 const Register = () => {
   const [name, setName] = useState('');
@@ -18,7 +19,7 @@ const Register = () => {
     setLoading(true);
     setError('');
     try {
-      const { data } = await axios.post('https://e-commerce-mern-stack-0okr.onrender.com/api/auth/register', {
+      const { data } = await axios.post(`${API_BASE_URL}/api/auth/register`, {
         name,
         email,
         password,

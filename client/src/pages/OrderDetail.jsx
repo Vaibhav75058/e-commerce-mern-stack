@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
+import { API_BASE_URL } from '../config';
 
 const OrderDetail = () => {
   const [order, setOrder] = useState(null);
@@ -14,7 +15,7 @@ const OrderDetail = () => {
     const fetchOrder = async () => {
       try {
         const config = { headers: { Authorization: `Bearer ${user.token}` } };
-        const { data } = await axios.get(`https://e-commerce-mern-stack-0okr.onrender.com/api/orders/${id}`, config);
+        const { data } = await axios.get(`${API_BASE_URL}/api/orders/${id}`, config);
         setOrder(data);
         setLoading(false);
       } catch (error) {

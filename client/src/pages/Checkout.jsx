@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import { API_BASE_URL } from '../config';
 
 const Checkout = () => {
   const [addresses, setAddresses] = useState([]);
@@ -18,8 +19,6 @@ const Checkout = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  const API_BASE = 'https://e-commerce-mern-stack-0okr.onrender.com';
-
   useEffect(() => {
     if (!user) {
       navigate('/login');
@@ -31,7 +30,7 @@ const Checkout = () => {
   const fetchSavedAddresses = async () => {
     try {
       const config = { headers: { Authorization: `Bearer ${user.token}` } };
-      const { data } = await axios.get(`${API_BASE}/api/address`, config);
+      const { data } = await axios.get(`${API_BASE_URL}/api/address`, config);
       setAddresses(data || []);
       if (data && data.length > 0) {
         selectSavedAddress(data[0]);
@@ -69,7 +68,7 @@ const Checkout = () => {
         totalPrice,
       };
       const config = { headers: { Authorization: `Bearer ${user.token}` } };
-      const { data } = await axios.post(`${API_BASE}/api/orders`, orderData, config);
+      const { data } = await axios.post(`${API_BASE_URL}/api/orders`, orderData, config);
       clearCart();
       navigate(`/order/${data._id}`);
     } catch (error) {

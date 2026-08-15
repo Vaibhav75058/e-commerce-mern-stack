@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useCart } from '../context/CartContext';
+import { API_BASE_URL } from '../config';
 
 const ProductDetail = () => {
   const [product, setProduct] = useState(null);
@@ -15,7 +16,7 @@ const ProductDetail = () => {
   useEffect(() => {
     const fetchProduct = async () => {
       try {
-        const { data } = await axios.get(`https://e-commerce-mern-stack-0okr.onrender.com/api/products/${id}`);
+        const { data } = await axios.get(`${API_BASE_URL}/api/products/${id}`);
         setProduct(data);
         setLoading(false);
       } catch (error) {

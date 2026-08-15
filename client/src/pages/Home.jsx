@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
+import { API_BASE_URL } from '../config';
 
 const HeroBanner = () => {
   const [current, setCurrent] = useState(0);
@@ -195,7 +196,7 @@ const Home = () => {
   const fetchProducts = async (keyword = '') => {
     try {
       setLoading(true);
-      const { data } = await axios.get(`https://e-commerce-mern-stack-0okr.onrender.com/api/products?keyword=${keyword}`);
+      const { data } = await axios.get(`${API_BASE_URL}/api/products?keyword=${keyword}`);
       setProducts(data);
       setLoading(false);
     } catch (error) {
