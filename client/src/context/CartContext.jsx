@@ -25,6 +25,21 @@ export const CartProvider = ({ children }) => {
     localStorage.setItem('cartItems', JSON.stringify(newCartItems));
   };
 
+  const updateQty = (id, delta) => {
+    const newCartItems = cartItems
+      .map((x) => {
+        if (x._id === id) {
+          const newQty = x.qty + delta;
+          return newQty > 0 ? { ...x, qty: newQty } : null;
+        }
+        return x;
+      })
+      .filter(Boolean);
+
+    setCartItems(newCartItems);
+    localStorage.setItem('cartItems', JSON.stringify(newCartItems));
+  };
+
   const removeFromCart = (id) => {
     const newCartItems = cartItems.filter((x) => x._id !== id);
     setCartItems(newCartItems);
@@ -45,7 +60,7 @@ export const CartProvider = ({ children }) => {
 
   return (
     <CartContext.Provider
-      value={{ cartItems, addToCart, removeFromCart, clearCart, totalPrice, totalItems }}>
+      value={{ cartItems, addToCart, updateQty, removeFromCart, clearCart, totalPrice, totalItems }}>
       {children}
     </CartContext.Provider>
   );
