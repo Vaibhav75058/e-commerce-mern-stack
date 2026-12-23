@@ -2,55 +2,39 @@ import React, { useState } from "react";
 import axios from "axios";
 import { API_BASE_URL } from "../config";
 
+import { useAuth } from "../context/AuthContext";
+import { Link } from "react-router-dom";
+
 const ChatBot = () => {
+    const { user } = useAuth();
+    return <Conversation key={user?.token || 'guest'} token={user?.token} />;
+};
 
-    const [open, setOpen] = useState(false);
-
-    const [message, setMessage] = useState("");
-
-    const [messages, setMessages] = useState([
-        {
-            sender: "bot",
-            text: "Hello 👋 Ask me anything"
-        }
-    ]);
-
-    const sendMessage = async () => {
-
-        if (!message) return;
-
-        const userMessage = {
-            sender: "user",
-            text: message
-        };
-
-        setMessages((prev) => [...prev, userMessage]);
-
-        try {
-
-            const res = await axios.post(
-                `${API_BASE_URL}/api/chat`,
-                {
-                    message
-                }
-            );
-
-            const botMessage = {
-                sender: "bot",
-                text: res.data.reply
-            };
-
-            setMessages((prev) => [...prev, botMessage]);
-
-        } catch (error) {
-
-            console.log(error);
-
-        }
-
+function Conversation({token}) {
+    const [open,setOpen]=useState(false);
+    const [busy,setBusy]=useState(false);
+    const [message,setMessage]=useState("");
+    const [messages,setMessages]=useState([{sender:"bot",text:"Hi! Ask about products, prices or your orders."}]);
+    const box=React.useRef(null);
+    React.useEffect(()=>{
+        if(box.current) box.current.scrollTop=box.current.scrollHeight;
+    },[open,messages,busy]);
+    const sendMessage=async()=>{
+        const text=message.trim();
+        if (!text || busy) return;
         setMessage("");
+        setBusy(true);
+        const history=messages.filter(m=>m.sender==="user").slice(-4).map(m=>({type:"user",text:m.text}));
+        setMessages(prev=>[...prev,{sender:"user",text}]);
+        try {
+            const {data}=await axios.post(API_BASE_URL+"/api/chat",{message:text,history},{
+                timeout:18000, headers:token?{Authorization:"Bearer "+token}:{}
+            });
+            setMessages(prev=>[...prev,{sender:"bot",text:data.reply || "No reply. Please retry.",products:data.products}]);
+        } catch(err){
+            setMessages(prev=>[...prev,{sender:"bot",text:err.response?.data?.reply || "Chat unavailable. Check backend connection and retry."}]);
+        } finally { setBusy(false); }
     };
-
     return (
         <>
             {/* Floating Button */}
@@ -86,8 +70,8 @@ const ChatBot = () => {
                             position: "fixed",
                             bottom: "90px",
                             right: "20px",
-                            width: "350px",
-                            height: "430px",
+                            width: "min(350px, calc(100vw - 32px))",
+                            height: "min(430px, 75dvh)",
                             background: "white",
                             borderRadius: "10px",
                             boxShadow: "0 0 10px rgba(0,0,0,0.2)",
@@ -105,12 +89,10 @@ const ChatBot = () => {
                                 borderRadius: "8px",
                             }}
                         >
-                            Ask Me
+                            ShopEase Assistant {busy && " · Searching…"}
                         </div>
 
-                        <div
-                            style={{
-                                flex: 1,
+                        <div ref={box} aria-live="polite" style={{flex: 1,
                                 padding: "10px",
                                 overflowY: "auto"
                             }}
@@ -149,7 +131,8 @@ const ChatBot = () => {
                                                 display: "inline-block"
                                             }}
                                         >
-                                            {msg.text}
+                                            <span style={{whiteSpace:"pre-line",overflowWrap:"anywhere"}}>{msg.text}</span>
+                                            {msg.products?.map(p=><div key={p._id}><Link onClick={()=>setOpen(false)} to={"/product/"+p._id}>View {p.name} →</Link></div>)}
                                         </span>
 
                                     </div>
@@ -168,7 +151,7 @@ const ChatBot = () => {
                         >
 
                             <input
-                                type="text"
+                                type="text" maxLength={400}
 
                                 placeholder="Ask something..."
 
@@ -191,7 +174,7 @@ const ChatBot = () => {
                             />
                             
 
-                            <button
+                            <button disabled={busy || !message.trim()}
                                 onClick={sendMessage}
 
                                 style={{
