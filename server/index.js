@@ -27,9 +27,16 @@ app.use('/api/wishlist',  require('./routes/wishlistRoutes'));
 app.use('/api/categories',require('./routes/categoryRoutes'));
 app.use('/api/chat',      require('./routes/chatRoutes'));
 
-// ROOT
-app.get('/', (req, res) => {
-  res.send('ShopEase API is running...');
+// Serve only compiled assets. Keep API failures out of the SPA fallback.
+const path = require('node:path');
+const dist = path.resolve(__dirname, '../client/dist');
+app.get('/api/health', (_, res) => res.json({status: 'ok'}));
+app.use('/api', (_, res) => res.status(404).json({message: 'Unknown endpoint'}));
+app.use(express.static(dist));
+app.get(/^\/(?:login|register|cart|checkout|admin|myorders|(?:order|product)\/[^/]+)?\/?$/, (req, res) => {
+  res.sendFile(path.join(dist, 'index.html'), err => {
+    if (err && !res.headersSent) res.status(503).send('Storefront build missing. Run npm run build at the repository root.');
+  });
 });
 
 // SERVER START — SABSE LAST MEIN
