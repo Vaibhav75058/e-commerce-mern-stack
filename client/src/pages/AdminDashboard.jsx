@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import { API_BASE_URL } from '../config';
 
 const AdminDashboard = () => {
+  const [categories, setCategories] = useState([]);
+  const withCategory = p => ({ ...p, category: categories.find(c => c._id === p.category) || p.category });
   const [orders, setOrders] = useState([]);
   const [products, setProducts] = useState([]);
   const [users, setUsers] = useState([]);
@@ -23,6 +25,8 @@ const AdminDashboard = () => {
       navigate('/');
       return;
     }
+    axios.get(API_BASE_URL + '/api/categories').then(({data}) => setCategories(data))
+      .catch(() => alert('Could not load categories. Check /api/categories.'));
     fetchData();
   }, []);
 
@@ -62,16 +66,16 @@ const AdminDashboard = () => {
     e.preventDefault();
     try {
       const { data } = await axios.post(`${API_BASE_URL}/api/products`, newProduct, config);
-      setProducts([...products, data]);
+      setProducts([...products, withCategory(data)]);
       setNewProduct({ name: '', description: '', price: '', category: '', image: '', brand: '', stock: '' });
       alert('Product created!');
     } catch (error) {
-      alert('Error creating product');
+      alert(error.response?.data?.message || 'Error creating product');
     }
   };
 
   const handleEditClick = (product) => {
-    setEditingProduct({ ...product });
+    setEditingProduct({ ...product, category: product.category?._id ?? product.category ?? "" });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -83,11 +87,11 @@ const AdminDashboard = () => {
         editingProduct,
         config
       );
-      setProducts(products.map((p) => p._id === data._id ? data : p));
+      setProducts(products.map((p) => p._id === data._id ? withCategory(data) : p));
       setEditingProduct(null);
       alert('Product updated!');
     } catch (error) {
-      alert('Error updating product');
+      alert(error.response?.data?.message || 'Error updating product');
     }
   };
 
@@ -192,12 +196,18 @@ const AdminDashboard = () => {
                   ].map((field) => (
                     <div key={field.key}>
                       <label style={{ display: 'block', marginBottom: '0.3rem', fontSize: '0.9rem', fontWeight: '500' }}>{field.label}</label>
-                      <input
+                      {field.key === 'category' ? (
+                      <select required style={inputStyle} value={editingProduct.category}
+                        onChange={e => setEditingProduct({ ...editingProduct, category: e.target.value })}>
+                        <option value="">Select category</option>
+                        {categories.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
+                      </select>
+                    ) : (<input
                         type='text'
                         value={editingProduct[field.key]}
                         onChange={(e) => setEditingProduct({ ...editingProduct, [field.key]: e.target.value })}
                         style={inputStyle}
-                      />
+                      /> )}
                     </div>
                   ))}
                 </div>
@@ -236,13 +246,19 @@ const AdminDashboard = () => {
                 ].map((field) => (
                   <div key={field.key}>
                     <label style={{ display: 'block', marginBottom: '0.3rem', fontSize: '0.9rem', fontWeight: '500' }}>{field.label}</label>
-                    <input
+                    {field.key === 'category' ? (
+                      <select required style={inputStyle} value={newProduct.category}
+                        onChange={e => setNewProduct({ ...newProduct, category: e.target.value })}>
+                        <option value="">Select category</option>
+                        {categories.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
+                      </select>
+                    ) : (<input
                       type='text'
                       placeholder={field.placeholder}
                       value={newProduct[field.key]}
                       onChange={(e) => setNewProduct({ ...newProduct, [field.key]: e.target.value })}
                       style={inputStyle}
-                    />
+                    /> )}
                   </div>
                 ))}
               </div>
