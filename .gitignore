@@ -6,3 +6,9 @@ client/node_modules
 server/node_modules
 client/dist
 server/dist
+/_codex_ref/
+.env.*
+!.env.example
+/tmp/
+*.log
+

@@ -1,13 +1,6 @@
-const mongoose = require('mongoose');
-
-const connectDB = async () => {
-  try {
-    const conn = await mongoose.connect(process.env.MONGO_URI);
-    console.log(`MongoDB Connected: ${conn.connection.host}`);
-  } catch (error) {
-    console.error(`⚠️ MongoDB Connection Error: ${error.message}`);
-    console.error(`Please update your MONGO_URI in server/.env file with a valid MongoDB Atlas connection string or local MongoDB instance.`);
-  }
-};
-
-module.exports = connectDB;
+const mongoose=require('mongoose')
+module.exports=async function connectDB(){
+ const uri=process.env.MONGO_URI
+ if(!uri || new URL(uri).pathname!=='/shopease'||process.env.NODE_ENV==='test') throw Error('Expected shopease database')
+ await mongoose.connect(uri,{dbName:'shopease',serverSelectionTimeoutMS:12000})
+}

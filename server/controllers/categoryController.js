@@ -1,93 +1,16 @@
-const Category =
-  require(
-    "../models/category"
-  );
-
-const getCategories =
-  async (req, res) => {
-
-    try {
-
-      const categories =
-        await Category.find();
-
-      res.json(categories);
-
-    } catch (error) {
-
-      res.status(500).json({
-
-        message:
-          error.message,
-
-      });
-
-    }
-
-  };
-
-const createCategory =
-  async (req, res) => {
-
-    try {
-
-      const {
-        name,
-        image,
-      } = req.body;
-
-      const alreadyExists =
-        await Category.findOne({
-
-          name: name.trim(),
-
-        });
-
-      if (alreadyExists) {
-
-        return res.status(400).json({
-
-          message:
-            "Category already exists",
-
-        });
-
-      }
-
-      const category =
-        new Category({
-
-          name:
-            name.trim(),
-
-          image,
-
-        });
-
-      const saved =
-        await category.save();
-
-      res.status(201).json(
-        saved
-      );
-
-    } catch (error) {
-
-      res.status(500).json({
-
-        message:
-          error.message,
-
-      });
-
-    }
-
-  };
-
-module.exports = {
-
-  getCategories,
-
-  createCategory,
-
-};
+const Category=require('../models/category')
+const Product=require('../models/product')
+const {z,line,found,fail}=require('../lib')
+const fields=z.object({name:line(70),image:require('./productController').image.or(z.literal('')).optional()})
+exports.getCategories=async(req,res)=>res.json(await Category.find().sort({createdAt:1}))
+exports.save=async(req,res)=>{
+ const data=fields.parse(req.body)
+ res.json(req.params.id?found(await Category.findByIdAndUpdate(req.params.id,data,{returnDocument:'after'})):await Category.create(data))
+}
+exports.remove=async(req,res)=>{
+ await Category.db.transaction(async session=>{
+ if(await Product.exists({category:req.params.id}).session(session))fail(409,'This category is still referenced')
+ found(await Category.findByIdAndDelete(req.params.id,{session}))
+ })
+ res.json({ok:true})
+}

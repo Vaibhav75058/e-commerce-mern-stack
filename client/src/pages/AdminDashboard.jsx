@@ -1,438 +1,105 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
-import { useAuth } from '../context/AuthContext';
-import { API_BASE_URL } from '../config';
-
-const AdminDashboard = () => {
-  const [categories, setCategories] = useState([]);
-  const withCategory = p => ({ ...p, category: categories.find(c => c._id === p.category) || p.category });
-  const [orders, setOrders] = useState([]);
-  const [products, setProducts] = useState([]);
-  const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('dashboard');
-  const [editingProduct, setEditingProduct] = useState(null);
-  const [newProduct, setNewProduct] = useState({
-    name: '', description: '', price: '', category: '', image: '', brand: '', stock: '',
-  });
-
-  const { user } = useAuth();
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    if (!user || !user.isAdmin) {
-      navigate('/');
-      return;
-    }
-    axios.get(API_BASE_URL + '/api/categories').then(({data}) => setCategories(data))
-      .catch(() => alert('Could not load categories. Check /api/categories.'));
-    fetchData();
-  }, []);
-
-  const config = {
-    headers: { Authorization: `Bearer ${user?.token}` },
-  };
-
-  const fetchData = async () => {
-    try {
-      const [ordersRes, productsRes, usersRes] = await Promise.all([
-        axios.get(`${API_BASE_URL}/api/orders`, config),
-        axios.get(`${API_BASE_URL}/api/products`, config),
-        axios.get(`${API_BASE_URL}/api/users`, config),
-      ]);
-      setOrders(ordersRes.data);
-      setProducts(productsRes.data);
-      setUsers(usersRes.data);
-      setLoading(false);
-    } catch (error) {
-      console.error(error);
-      setLoading(false);
-    }
-  };
-
-  const handleDeleteProduct = async (id) => {
-    if (window.confirm('Delete this product?')) {
-      try {
-        await axios.delete(`${API_BASE_URL}/api/products/${id}`, config);
-        setProducts(products.filter((p) => p._id !== id));
-      } catch (error) {
-        alert('Error deleting product');
-      }
-    }
-  };
-
-  const handleCreateProduct = async (e) => {
-    e.preventDefault();
-    try {
-      const { data } = await axios.post(`${API_BASE_URL}/api/products`, newProduct, config);
-      setProducts([...products, withCategory(data)]);
-      setNewProduct({ name: '', description: '', price: '', category: '', image: '', brand: '', stock: '' });
-      alert('Product created!');
-    } catch (error) {
-      alert(error.response?.data?.message || 'Error creating product');
-    }
-  };
-
-  const handleEditClick = (product) => {
-    setEditingProduct({ ...product, category: product.category?._id ?? product.category ?? "" });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleEditSubmit = async (e) => {
-    e.preventDefault();
-    try {
-      const { data } = await axios.put(
-        `${API_BASE_URL}/api/products/${editingProduct._id}`,
-        editingProduct,
-        config
-      );
-      setProducts(products.map((p) => p._id === data._id ? withCategory(data) : p));
-      setEditingProduct(null);
-      alert('Product updated!');
-    } catch (error) {
-      alert(error.response?.data?.message || 'Error updating product');
-    }
-  };
-
-  const handleDeliverOrder = async (id) => {
-    try {
-      await axios.put(`${API_BASE_URL}/api/orders/${id}/deliver`, {}, config);
-      setOrders(orders.map((o) =>
-        o._id === id ? { ...o, isDelivered: true, status: 'Delivered' } : o
-      ));
-    } catch (error) {
-      alert('Error updating order');
-    }
-  };
-
-  const handleDeleteUser = async (id) => {
-    if (window.confirm('Delete this user?')) {
-      try {
-        await axios.delete(`${API_BASE_URL}/api/users/${id}`, config);
-        setUsers(users.filter((u) => u._id !== id));
-      } catch (error) {
-        alert('Error deleting user');
-      }
-    }
-  };
-
-  const totalRevenue = orders.reduce((acc, order) => acc + order.totalPrice, 0);
-
-  if (loading) return <h2 style={{ textAlign: 'center', marginTop: '2rem' }}>Loading...</h2>;
-
-  const tabStyle = (tab) => ({
-    padding: '0.7rem 1.5rem',
-    background: activeTab === tab ? '#e94560' : 'white',
-    color: activeTab === tab ? 'white' : '#1a1a2e',
-    border: '1px solid #e94560',
-    borderRadius: '5px',
-    cursor: 'pointer',
-    fontWeight: '500',
-  });
-
-  const inputStyle = {
-    width: '100%',
-    padding: '0.6rem',
-    borderRadius: '5px',
-    border: '1px solid #ccc',
-    boxSizing: 'border-box',
-    fontSize: '0.9rem',
-  };
-
-  return (
-    <div style={{ padding: '2rem', maxWidth: '1100px', margin: '0 auto' }}>
-      <h2 style={{ color: '#1a1a2e', marginBottom: '1.5rem' }}>Admin Dashboard</h2>
-
-      <div style={{ display: 'flex', gap: '1rem', marginBottom: '2rem', flexWrap: 'wrap' }}>
-        {['dashboard', 'products', 'orders', 'users'].map((tab) => (
-          <button key={tab} style={tabStyle(tab)} onClick={() => setActiveTab(tab)}>
-            {tab.charAt(0).toUpperCase() + tab.slice(1)}
-          </button>
-        ))}
-      </div>
-
-      {/* DASHBOARD TAB */}
-      {activeTab === 'dashboard' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1.5rem' }}>
-          {[
-            { label: 'Total Orders', value: orders.length, color: '#3f51b5' },
-            { label: 'Total Revenue', value: `₹${totalRevenue.toLocaleString()}`, color: '#e94560' },
-            { label: 'Total Users', value: users.length, color: '#4caf50' },
-            { label: 'Total Products', value: products.length, color: '#ff9800' },
-            { label: 'Delivered Orders', value: orders.filter(o => o.isDelivered).length, color: '#009688' },
-            { label: 'Pending Orders', value: orders.filter(o => !o.isDelivered).length, color: '#f44336' },
-          ].map((stat) => (
-            <div key={stat.label} style={{
-              background: 'white',
-              borderRadius: '10px',
-              padding: '1.5rem',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
-              borderLeft: `4px solid ${stat.color}`,
-            }}>
-              <p style={{ color: '#666', margin: '0 0 0.5rem', fontSize: '0.9rem' }}>{stat.label}</p>
-              <h3 style={{ color: stat.color, margin: 0, fontSize: '1.8rem' }}>{stat.value}</h3>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* PRODUCTS TAB */}
-      {activeTab === 'products' && (
-        <div>
-          {/* EDIT FORM */}
-          {editingProduct && (
-            <div style={{ background: '#fff8e1', border: '2px solid #ff9800', borderRadius: '10px', padding: '1.5rem', marginBottom: '2rem' }}>
-              <h3 style={{ marginBottom: '1rem', color: '#e65100' }}>✏️ Edit Product</h3>
-              <form onSubmit={handleEditSubmit}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                  {[
-                    { label: 'Name', key: 'name' },
-                    { label: 'Brand', key: 'brand' },
-                    { label: 'Category', key: 'category' },
-                    { label: 'Price', key: 'price' },
-                    { label: 'Stock', key: 'stock' },
-                    { label: 'Image URL', key: 'image' },
-                  ].map((field) => (
-                    <div key={field.key}>
-                      <label style={{ display: 'block', marginBottom: '0.3rem', fontSize: '0.9rem', fontWeight: '500' }}>{field.label}</label>
-                      {field.key === 'category' ? (
-                      <select required style={inputStyle} value={editingProduct.category}
-                        onChange={e => setEditingProduct({ ...editingProduct, category: e.target.value })}>
-                        <option value="">Select category</option>
-                        {categories.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
-                      </select>
-                    ) : (<input
-                        type='text'
-                        value={editingProduct[field.key]}
-                        onChange={(e) => setEditingProduct({ ...editingProduct, [field.key]: e.target.value })}
-                        style={inputStyle}
-                      /> )}
-                    </div>
-                  ))}
-                </div>
-                <div style={{ marginTop: '1rem' }}>
-                  <label style={{ display: 'block', marginBottom: '0.3rem', fontSize: '0.9rem', fontWeight: '500' }}>Description</label>
-                  <textarea
-                    value={editingProduct.description}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, description: e.target.value })}
-                    style={{ ...inputStyle, height: '80px' }}
-                  />
-                </div>
-                <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>
-                  <button type='submit' style={{ padding: '0.8rem 2rem', background: '#ff9800', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer', fontWeight: '600' }}>
-                    Update Product
-                  </button>
-                  <button type='button' onClick={() => setEditingProduct(null)} style={{ padding: '0.8rem 2rem', background: '#666', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer' }}>
-                    Cancel
-                  </button>
-                </div>
-              </form>
-            </div>
-          )}
-
-          {/* ADD PRODUCT FORM */}
-          <div style={{ background: 'white', borderRadius: '10px', padding: '1.5rem', boxShadow: '0 2px 8px rgba(0,0,0,0.1)', marginBottom: '2rem' }}>
-            <h3 style={{ marginBottom: '1rem', color: '#1a1a2e' }}>➕ Add New Product</h3>
-            <form onSubmit={handleCreateProduct}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                {[
-                  { label: 'Name', key: 'name', placeholder: 'Product name' },
-                  { label: 'Brand', key: 'brand', placeholder: 'Brand name' },
-                  { label: 'Category', key: 'category', placeholder: 'Category' },
-                  { label: 'Price', key: 'price', placeholder: 'Price in ₹' },
-                  { label: 'Stock', key: 'stock', placeholder: 'Stock quantity' },
-                  { label: 'Image URL', key: 'image', placeholder: 'Image URL' },
-                ].map((field) => (
-                  <div key={field.key}>
-                    <label style={{ display: 'block', marginBottom: '0.3rem', fontSize: '0.9rem', fontWeight: '500' }}>{field.label}</label>
-                    {field.key === 'category' ? (
-                      <select required style={inputStyle} value={newProduct.category}
-                        onChange={e => setNewProduct({ ...newProduct, category: e.target.value })}>
-                        <option value="">Select category</option>
-                        {categories.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
-                      </select>
-                    ) : (<input
-                      type='text'
-                      placeholder={field.placeholder}
-                      value={newProduct[field.key]}
-                      onChange={(e) => setNewProduct({ ...newProduct, [field.key]: e.target.value })}
-                      style={inputStyle}
-                    /> )}
-                  </div>
-                ))}
-              </div>
-              <div style={{ marginTop: '1rem' }}>
-                <label style={{ display: 'block', marginBottom: '0.3rem', fontSize: '0.9rem', fontWeight: '500' }}>Description</label>
-                <textarea
-                  placeholder='Product description'
-                  value={newProduct.description}
-                  onChange={(e) => setNewProduct({ ...newProduct, description: e.target.value })}
-                  style={{ ...inputStyle, height: '80px' }}
-                />
-              </div>
-              <button type='submit' style={{ marginTop: '1rem', padding: '0.8rem 2rem', background: '#e94560', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer', fontSize: '1rem' }}>
-                Add Product
-              </button>
-            </form>
-          </div>
-
-          {/* PRODUCTS TABLE */}
-          <div style={{ background: 'white', borderRadius: '10px', padding: '1.5rem', boxShadow: '0 2px 8px rgba(0,0,0,0.1)' }}>
-            <h3 style={{ marginBottom: '1rem', color: '#1a1a2e' }}>All Products ({products.length})</h3>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead>
-                <tr style={{ background: '#f5f5f5' }}>
-                  {['Image', 'Name', 'Category', 'Price', 'Stock', 'Actions'].map((h) => (
-                    <th key={h} style={{ padding: '0.8rem', textAlign: 'left', fontSize: '0.9rem' }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {products.map((product) => (
-                  <tr key={product._id} style={{ borderBottom: '1px solid #eee' }}>
-                    <td style={{ padding: '0.8rem' }}>
-                      <img src={product.image} alt={product.name} style={{ width: '50px', height: '50px', objectFit: 'cover', borderRadius: '6px' }} />
-                    </td>
-                    <td style={{ padding: '0.8rem', fontSize: '0.9rem', fontWeight: '500' }}>{product.name}</td>
-                    <td style={{ padding: '0.8rem' }}>{typeof product.category === 'object' && product.category !== null ? product.category.name : product.category}</td>
-                    <td style={{ padding: '0.8rem', color: '#e94560', fontWeight: '600' }}>₹{product.price.toLocaleString()}</td>
-                    <td style={{ padding: '0.8rem' }}>
-                      <span style={{
-                        padding: '3px 8px',
-                        borderRadius: '4px',
-                        fontSize: '0.8rem',
-                        background: product.stock > 5 ? '#e8f5e9' : product.stock > 0 ? '#fff3e0' : '#ffebee',
-                        color: product.stock > 5 ? '#2e7d32' : product.stock > 0 ? '#e65100' : '#c62828',
-                      }}>
-                        {product.stock}
-                      </span>
-                    </td>
-                    <td style={{ padding: '0.8rem' }}>
-                      <div style={{ display: 'flex', gap: '0.5rem' }}>
-                        <button
-                          onClick={() => handleEditClick(product)}
-                          style={{ background: '#ff9800', color: 'white', border: 'none', padding: '0.4rem 0.8rem', borderRadius: '4px', cursor: 'pointer', fontSize: '0.85rem' }}>
-                          ✏️ Edit
-                        </button>
-                        <button
-                          onClick={() => handleDeleteProduct(product._id)}
-                          style={{ background: '#f44336', color: 'white', border: 'none', padding: '0.4rem 0.8rem', borderRadius: '4px', cursor: 'pointer', fontSize: '0.85rem' }}>
-                          🗑️ Delete
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* ORDERS TAB */}
-      {activeTab === 'orders' && (
-        <div style={{ background: 'white', borderRadius: '10px', padding: '1.5rem', boxShadow: '0 2px 8px rgba(0,0,0,0.1)' }}>
-          <h3 style={{ marginBottom: '1rem', color: '#1a1a2e' }}>All Orders ({orders.length})</h3>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ background: '#f5f5f5' }}>
-                {['Order ID', 'User', 'Items', 'Total', 'Date', 'Status', 'Action'].map((h) => (
-                  <th key={h} style={{ padding: '0.8rem', textAlign: 'left', fontSize: '0.9rem' }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {orders.map((order) => (
-                <tr key={order._id} style={{ borderBottom: '1px solid #eee' }}>
-                  <td style={{ padding: '0.8rem', fontSize: '0.8rem', color: '#666', fontFamily: 'monospace' }}>
-                    #{order._id.slice(-8).toUpperCase()}
-                  </td>
-                  <td style={{ padding: '0.8rem', fontSize: '0.9rem' }}>{order.user?.name || 'N/A'}</td>
-                  <td style={{ padding: '0.8rem', fontSize: '0.9rem' }}>{order.orderItems?.length} items</td>
-                  <td style={{ padding: '0.8rem', color: '#e94560', fontWeight: '600' }}>₹{order.totalPrice.toLocaleString()}</td>
-                  <td style={{ padding: '0.8rem', fontSize: '0.85rem', color: '#666' }}>
-                    {new Date(order.createdAt).toLocaleDateString('en-IN')}
-                  </td>
-                  <td style={{ padding: '0.8rem' }}>
-                    <span style={{
-                      padding: '0.3rem 0.8rem',
-                      borderRadius: '20px',
-                      fontSize: '0.8rem',
-                      fontWeight: '600',
-                      background: order.isDelivered ? '#e8f5e9' : '#fff3e0',
-                      color: order.isDelivered ? '#2e7d32' : '#e65100',
-                    }}>
-                      {order.isDelivered ? '✅ Delivered' : '🚚 Processing'}
-                    </span>
-                  </td>
-                  <td style={{ padding: '0.8rem' }}>
-                    {!order.isDelivered ? (
-                      <button
-                        onClick={() => handleDeliverOrder(order._id)}
-                        style={{ background: '#4caf50', color: 'white', border: 'none', padding: '0.4rem 0.8rem', borderRadius: '4px', cursor: 'pointer', fontSize: '0.85rem' }}>
-                        Mark Delivered
-                      </button>
-                    ) : (
-                      <span style={{ color: '#4caf50', fontSize: '0.85rem', fontWeight: '600' }}>✅ Done</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* USERS TAB */}
-      {activeTab === 'users' && (
-        <div style={{ background: 'white', borderRadius: '10px', padding: '1.5rem', boxShadow: '0 2px 8px rgba(0,0,0,0.1)' }}>
-          <h3 style={{ marginBottom: '1rem', color: '#1a1a2e' }}>All Users ({users.length})</h3>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ background: '#f5f5f5' }}>
-                {['Name', 'Email', 'Role', 'Joined', 'Action'].map((h) => (
-                  <th key={h} style={{ padding: '0.8rem', textAlign: 'left', fontSize: '0.9rem' }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((u) => (
-                <tr key={u._id} style={{ borderBottom: '1px solid #eee' }}>
-                  <td style={{ padding: '0.8rem', fontWeight: '500' }}>{u.name}</td>
-                  <td style={{ padding: '0.8rem', color: '#666' }}>{u.email}</td>
-                  <td style={{ padding: '0.8rem' }}>
-                    <span style={{
-                      padding: '0.3rem 0.8rem',
-                      borderRadius: '20px',
-                      fontSize: '0.8rem',
-                      fontWeight: '600',
-                      background: u.isAdmin ? '#e3f2fd' : '#f5f5f5',
-                      color: u.isAdmin ? '#1565c0' : '#666',
-                    }}>
-                      {u.isAdmin ? '👑 Admin' : '👤 User'}
-                    </span>
-                  </td>
-                  <td style={{ padding: '0.8rem', fontSize: '0.85rem', color: '#666' }}>
-                    {new Date(u.createdAt).toLocaleDateString('en-IN')}
-                  </td>
-                  <td style={{ padding: '0.8rem' }}>
-                    {!u.isAdmin && (
-                      <button
-                        onClick={() => handleDeleteUser(u._id)}
-                        style={{ background: '#f44336', color: 'white', border: 'none', padding: '0.4rem 0.8rem', borderRadius: '4px', cursor: 'pointer', fontSize: '0.85rem' }}>
-                        🗑️ Delete
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  );
-};
-
-export default AdminDashboard;
+import {useState} from 'react'
+import {Link,useSearchParams} from 'react-router-dom'
+import {LayoutDashboard,Boxes,Package,Users,Tags,TicketPercent,Star,History,MessagesSquare,Plus,ArrowUpRight} from 'lucide-react'
+import {api,useStore,date,money,useLoad,stock} from '../config'
+import {Dialog,Load,Picture} from '../components/UI'
+const tabs={Overview:LayoutDashboard,Orders:Package,Products:Boxes,Categories:Tags,Customers:Users,Coupons:TicketPercent,Reviews:Star,Support:MessagesSquare,Audit:History}
+const endpoint={Products:'products',Categories:'categories',Customers:'users',Orders:'orders',Reviews:'reviews',Coupons:'coupons',Support:'tickets',Audit:'audit'}
+export default function AdminDashboard(){
+ const [params,set]=useSearchParams()
+ const tab=Object.hasOwn(tabs,params.get('tab'))?params.get('tab'):'Overview'
+ const {logout}=useStore()
+ return <div className="wrap admin">
+ <aside><h3>Store admin</h3>{Object.entries(tabs).map(([name,Icon])=><button key={name} className={tab===name?'':'plain'} onClick={()=>set({tab:name})}><Icon size={17}/>{name}</button>)}<button className="plain" onClick={logout}>Sign out</button></aside>
+ <div className="adminbody">{tab==='Overview'?<Overview/>:<Manager tab={tab} key={tab}/>}</div>
+ </div>
+}
+function Overview(){
+ const orders=useLoad('orders'),customers=useLoad('users')
+ const {products}=useStore()
+ const [days,range]=useState(7)
+ const low=products.filter(p=>stock(p)<=5)
+ const today=new Date();today.setHours(0,0,0,0)
+ const buckets=Array.from({length:days},(_,i)=>{const d=new Date(today);d.setDate(today.getDate()+i-days+1);return {date:d,total:0}})
+ return <Load result={orders}>{list=><Load result={customers}>{people=>{
+ const paid=list.filter(o=>o.isPaid&&o.paidAt&&new Date(o.paidAt)>=buckets[0].date)
+ const sales=paid.filter(o=>o.method!=='Razorpay Test')
+ const sum=rows=>rows.reduce((n,o)=>n+Math.round(o.totalPrice*100),0)/100
+ for(const b of buckets)b.total=sum(sales.filter(o=>new Date(o.paidAt).toDateString()===b.date.toDateString()))
+ const max=Math.max(1,...buckets.map(b=>b.total))
+ return <div className="stack"><div className="row"><h1>Overview</h1><select aria-label="Revenue period" value={days} onChange={e=>range(Number(e.target.value))}>{[7,14,30].map(d=><option value={d} key={d}>Last {d} days</option>)}</select></div>
+ <div className="metrics">{[['Collected · '+days+'d',money(sum(sales)),'Orders'],['Open orders',list.filter(o=>!o.isDelivered&&o.status!=='Cancelled').length,'Orders'],['Low stock',low.length,'Products'],['Customers',people.filter(p=>!p.isAdmin).length,'Customers']].map(([title,value,url])=><Link className="panel" key={title} to={'?tab='+url}><small>{title}<ArrowUpRight size={15}/></small><h2>{value}</h2></Link>)}</div>
+ <div className="panel stack"><div className="row"><h3>Daily collections</h3><small>INR · excludes test payments</small></div>
+ <div className="chart" role="group" aria-label="Daily revenue">{buckets.map(b=><div key={String(b.date)} tabIndex={0} aria-label={date(b.date)+' '+money(b.total)}><i style={{height:100*b.total/max+'%'}}/><small>{b.date.getDate()}</small><span>{date(b.date)} · {money(b.total)}</span></div>)}</div>
+ <small>Razorpay test captures · {money(sum(paid.filter(o=>o.method==='Razorpay Test')))}</small></div>
+ <div className="row"><h2>Recent orders</h2><Link to="?tab=Orders">View all →</Link></div><Orders rows={list.slice(0,5)}/>
+ <h2>Inventory alerts</h2>{!low.length&&<p>All available products have more than five units.</p>}{low.map(p=><Link className="mini" key={p._id} to={'?tab=Products&q='+encodeURIComponent(p.name)}><Picture src={p.image}/>{p.name}<strong>{stock(p)} left</strong></Link>)}
+ </div>
+ }}</Load>}</Load>
+}
+function Orders({rows}){return rows.length?<div className="table"><table><thead><tr>{['Order','Customer','Fulfilment','Payment','Amount'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{rows.map(o=><tr key={o._id}><td><Link to={'/order/'+o._id}>#{o._id.slice(-6)} ↗</Link><small>{date(o.createdAt)}</small></td><td>{o.buyer||o.user?.name||'Legacy'}</td><td>{o.status}</td><td>{o.paymentStatus||(o.isPaid?'Paid':'Unconfirmed')}</td><td>{money(o.totalPrice)}</td></tr>)}</tbody></table></div>:<p>No matching orders</p>}
+function Manager({tab}){
+ const {refresh,notify}=useStore(),path=endpoint[tab],result=useLoad(path)
+ const [params]=useSearchParams()
+ const [query,search]=useState(params.get('q')||''),[item,edit]=useState(null),[status,filter]=useState('')
+ async function act(url,method,body){
+ try{await api(url,method,body);refresh();result.reload();edit(null);notify('Saved')}catch(e){notify(e.message);return e.message}
+ }
+ return <div className="stack"><div className="row"><h1>{tab}</h1>{['Categories','Products','Coupons'].includes(tab)&&<button onClick={()=>edit({})}><Plus size={16}/>Add new</button>}</div>
+ <div className="row"><input placeholder={'Search '+tab.toLowerCase()} aria-label="Search records" value={query} onChange={e=>search(e.target.value)}/>{tab==='Orders'&&<select aria-label="Order status" value={status} onChange={e=>filter(e.target.value)}><option value="">All statuses</option>{['Awaiting payment','Processing','Packed','Shipped','Out for Delivery','Delivered','Cancelled'].map(v=><option key={v}>{v}</option>)}</select>}</div>
+ <Load result={result}>{data=>{
+ const list=data.filter(v=>(!status||v.status===status)&&JSON.stringify(v).toLowerCase().includes(query.toLowerCase()))
+ if(tab==='Orders')return <Orders rows={list}/>
+ if(!list.length)return <p>No matching records</p>
+ return list.map(v=>{
+ const url=path+'/'+v._id
+ if(tab==='Reviews')return <div key={v._id} className="panel stack"><h3>{v.name}</h3>{v.reviews.map(r=><div className="row" key={r._id}><span>{r.name} · {r.rating}/5<p>{r.comment}</p></span><button onClick={()=>act(url+'/'+r._id,'PUT',{hidden:!r.hidden})}>{r.hidden?'Restore':'Hide'}</button></div>)}</div>
+ if(tab==='Support')return <form key={v._id} className="panel stack" onSubmit={e=>{e.preventDefault();act(url,'PUT',{reply:e.target.reply.value})}}><strong>{v.email}</strong><p>{v.message}</p><textarea name="reply" aria-label="Response" defaultValue={v.reply} required/><button>Save response</button></form>
+ if(tab==='Audit')return <div className="record" key={v._id}><strong>{v.actor}</strong><small>{v.action}</small><small>{new Date(v.createdAt).toLocaleString()}</small></div>
+ return <article key={v._id} className="record">{v.image&&<Picture src={v.image}/>}<div><strong>{v.name||v.code}</strong>
+ <small>{tab==='Products'?money(v.price)+' · '+v.stock+' units · '+(v.category?.name||'Unassigned'):tab==='Coupons'?v.percent+'% · Min '+money(v.minimum/100)+' · '+date(v.expires):v.email||''}</small></div>
+ <div className="actions">
+ {tab==='Customers'?v.isAdmin?<small>Admin</small>:<button className="outline" onClick={()=>confirm('Change account access?')&&act(url,v.disabled?'PUT':'DELETE')}>{v.disabled?'Reactivate':'Disable'}</button>:tab==='Coupons'?<button onClick={()=>act(url,'PUT',{active:!v.active})}>{v.active?'Disable':'Enable'}</button>:<><button className="outline" onClick={()=>edit(v)}>Edit</button><button className="plain" onClick={()=>confirm('Remove '+v.name+'?')&&act(url,'DELETE')}>{tab==='Products'?'Archive':'Delete'}</button></>}
+ </div></article>
+ })
+ }}</Load>
+ {item&&<Dialog title={(item._id?'Edit ':'Add ')+tab.toLowerCase()} close={()=>edit(null)}><Editor v={item} tab={tab} act={act}/></Dialog>}
+ </div>
+}
+function Editor({v,tab,act}){
+ const [image,set]=useState(v.image||''),[busy,wait]=useState(false),[error,fail]=useState('')
+ const {categories}=useStore()
+ const product=tab==='Products',coupon=tab==='Coupons'
+ async function upload(e){
+ const file=e.target.files[0];if(!file)return
+ wait(true);fail('')
+ const data=new FormData();data.append('image',file)
+ try{set((await api('media','POST',data)).image)}catch(err){fail(err.message)}finally{wait(false)}
+ }
+ async function submit(e){
+ e.preventDefault();wait(true)
+ const body=Object.fromEntries(new FormData(e.target))
+ if(product){
+ for(const k of ['price','stock','originalPrice'])body[k]=Number(body[k])
+ for(const k of ['variants','gallery','offers'])body[k]=body[k].split('\n').map(s=>s.trim()).filter(Boolean)
+ body.inStock=!!body.inStock;body.previousStock=v.stock
+ }
+ if(coupon){body.percent=Number(body.percent);body.minimum=Math.round(Number(body.minimum)*100);body.active=true;body.expires=new Date(body.expires).toISOString()}
+ const msg=await act(endpoint[tab]+(v._id?'/'+v._id:''),v._id?'PUT':'POST',body)
+ if(msg){wait(false);fail(msg)}
+ }
+ return <form className="stack" onSubmit={submit}>
+ {coupon?<><label>Code<input name="code" required maxLength="24"/></label><label>Discount %<input type="number" name="percent" min="1" max="99" required/></label><label>Minimum spend ₹<input type="number" min="0" defaultValue="0" step=".01" name="minimum" required/></label><label>Expires<input name="expires" required type="datetime-local"/></label></>:<>
+ <label>Name<input required name="name" defaultValue={v.name}/></label>
+ {product&&<><div className="fields"><label>Brand<input required name="brand" defaultValue={v.brand}/></label><label>Category<select name="category" required defaultValue={v.category?._id||''}><option value="">Select category</option>{categories.map(c=><option value={c._id} key={c._id}>{c.name}</option>)}</select></label>
+ {['price','originalPrice','stock'].map(k=><label key={k}>{k==='originalPrice'?'List price ₹':k==='price'?'Price ₹':'Stock'}<input type="number" name={k} min="0" required={k!=='originalPrice'} step={k==='stock'?1:0.01} defaultValue={v[k]}/></label>)}
+ <label>Delivery estimate<input name="deliveryDays" defaultValue={v.deliveryDays}/></label></div>
+ <label className="check"><input type="checkbox" name="inStock" defaultChecked={v.inStock!==false}/>Available for sale</label>
+ <label>Description<textarea name="description" required defaultValue={v.description}/></label></>}
+ <label>Image URL<input name="image" required={product} value={image} onChange={e=>set(e.target.value)}/></label>
+ <label>Or upload a photo<input type="file" onChange={upload} accept="image/jpeg,image/webp,image/png"/></label>
+ {image&&<div className="mini"><Picture src={image} alt="Preview"/></div>}
+ {product&&['variants','gallery','offers'].map(k=><label key={k}>{k==='gallery'?'Gallery URLs':k} · one per line<textarea name={k} defaultValue={v[k]?.join('\n')}/></label>)}
+ </>}
+ {error&&<p role="alert">{error}</p>}<button disabled={busy}>Save</button></form>
+}

@@ -1,99 +1,30 @@
-import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { useCart } from '../context/CartContext';
-
-const Navbar = () => {
-  const { user, logout } = useAuth();
-  const { totalItems } = useCart();
-  const navigate = useNavigate();
-
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
-  };
-
-  return (
-    <nav style={{
-      background: '#1a1a2e',
-      padding: '1rem 2rem',
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      position: 'sticky',
-      top: 0,
-      zIndex: 1000,
-      boxShadow: '0 2px 10px rgba(0,0,0,0.3)',
-    }}>
-      <Link to='/' style={{ color: '#e94560', fontSize: '1.5rem', fontWeight: 'bold', textDecoration: 'none' }}>
-        ShopEase
-      </Link>
-
-      <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'center' }}>
-        <Link to='/' style={{ color: 'white', textDecoration: 'none', fontSize: '0.95rem' }}>Home</Link>
-
-        <Link to='/cart' style={{ color: 'white', textDecoration: 'none', position: 'relative', fontSize: '0.95rem' }}>
-          🛒 Cart
-          {totalItems > 0 && (
-            <span style={{
-              position: 'absolute',
-              top: '-8px',
-              right: '-12px',
-              background: '#e94560',
-              color: 'white',
-              borderRadius: '50%',
-              width: '18px',
-              height: '18px',
-              fontSize: '11px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-              {totalItems}
-            </span>
-          )}
-        </Link>
-
-        {user ? (
-          <>
-            <Link to='/myorders' style={{ color: 'white', textDecoration: 'none', fontSize: '0.95rem' }}>
-              📦 My Orders
-            </Link>
-            {user.isAdmin && (
-              <Link to='/admin' style={{ color: '#f4a261', textDecoration: 'none', fontWeight: '500', fontSize: '0.95rem' }}>
-                ⚙️ Admin
-              </Link>
-            )}
-            <span style={{ color: '#e94560', fontSize: '0.95rem' }}>Hi, {user.name}</span>
-            <button
-              onClick={handleLogout}
-              style={{
-                background: '#e94560',
-                color: 'white',
-                border: 'none',
-                padding: '0.5rem 1rem',
-                borderRadius: '5px',
-                cursor: 'pointer',
-                fontSize: '0.9rem',
-              }}>
-              Logout
-            </button>
-          </>
-        ) : (
-          <>
-            <Link to='/login' style={{ color: 'white', textDecoration: 'none', fontSize: '0.95rem' }}>Login</Link>
-            <Link to='/register' style={{
-              background: '#e94560',
-              color: 'white',
-              padding: '0.5rem 1rem',
-              borderRadius: '5px',
-              textDecoration: 'none',
-              fontSize: '0.9rem',
-            }}>Register</Link>
-          </>
-        )}
-      </div>
-    </nav>
-  );
-};
-
-export default Navbar;
+import {Link,NavLink,useNavigate} from 'react-router-dom'
+import {Heart,ShoppingBag,Menu,UserRound,Search,ChevronDown,ArrowUpRight,Truck} from 'lucide-react'
+import {useCart,useStore,brand,money} from '../config'
+import {useState} from 'react'
+import {Dialog,Picture} from './UI'
+export function Logo(){return <Link to="/" className="logo"><ShoppingBag size={29} strokeWidth={1.6}/>{brand}</Link>}
+export default function Navbar(){
+ const {count}=useCart(),{user,products,categories,config,compare}=useStore()
+ const [menu,set]=useState(''),[term,search]=useState('')
+ const nav=useNavigate()
+ const cats=categories.filter(c=>products.some(p=>p.category?._id===c._id))
+ const links=<><NavLink to="/">Home</NavLink><NavLink to="/shop">Shop</NavLink><button className="plain" onClick={()=>set('Categories')}>Categories <ChevronDown size={15}/></button><NavLink to="/myorders">Orders</NavLink>{user?.isAdmin?<NavLink to="/admin">Admin</NavLink>:<NavLink to="/support">Support</NavLink>}</>
+ return <>
+ <div className="strip"><Truck size={15}/>{config.free?'Free shipping on orders of '+money(config.free/100)+' or more':config.shipping!=null?'Shipping '+money(config.shipping/100)+' per order':'Cash on delivery available'}<span>·</span><Link to="/myorders">Track order</Link></div>
+ <header><div className="wrap nav">
+ <button className="icon mobile" aria-label="Menu" onClick={()=>set('Menu')}><Menu/></button><Logo/>
+ <nav>{links}</nav>
+ <div className="icons">
+ <button aria-label="Search" className="icon" onClick={()=>set('Search')}><Search/></button>
+ <Link className="icon" aria-label="Account" to={user?'/account':'/login'}><UserRound/></Link>
+ <Link className="icon" aria-label="Wishlist" to="/wishlist"><Heart/></Link>
+ <Link className="icon" aria-label={'Cart, '+count+' items'} to="/cart"><ShoppingBag/><b>{count}</b></Link>
+ </div></div></header>
+ {menu&&<Dialog title={menu} close={()=>set('')} styleName="menu"><div className="stack" onClick={e=>{if(e.target.closest('a'))set('')}}>
+ {menu==='Menu'?<>{links}<Link to="/compare">Compare ({compare.length})</Link></>:menu==='Categories'?cats.map(c=><Link className="row" key={c._id} to={'/shop?category='+c._id}>{c.name}<ArrowUpRight size={18}/></Link>):<>
+ <form className="row" onSubmit={e=>{e.preventDefault();nav('/shop?q='+encodeURIComponent(term.trim()));set('')}}><input aria-label="Find products" autoFocus placeholder="Search the collection" value={term} onChange={e=>search(e.target.value)}/><button>Search</button></form>
+ {products.filter(p=>(p.name+' '+p.brand+' '+p.category?.name).toLowerCase().includes(term.toLowerCase())).slice(0,5).map(p=><Link className="mini" to={'/product/'+p._id} key={p._id}><Picture src={p.image}/>{p.name}<strong>{money(p.price)}</strong></Link>)}</>}
+ </div></Dialog>}
+ </>
+}

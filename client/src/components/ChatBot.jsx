@@ -1,198 +1,34 @@
-import React, { useState } from "react";
-import axios from "axios";
-import { API_BASE_URL } from "../config";
-
-import { useAuth } from "../context/AuthContext";
-import { Link } from "react-router-dom";
-
-const ChatBot = () => {
-    const { user } = useAuth();
-    return <Conversation key={user?.token || 'guest'} token={user?.token} />;
-};
-
-function Conversation({token}) {
-    const [open,setOpen]=useState(false);
-    const [busy,setBusy]=useState(false);
-    const [message,setMessage]=useState("");
-    const [messages,setMessages]=useState([{sender:"bot",text:"Hi! Ask about products, prices or your orders."}]);
-    const box=React.useRef(null);
-    React.useEffect(()=>{
-        if(box.current) box.current.scrollTop=box.current.scrollHeight;
-    },[open,messages,busy]);
-    const sendMessage=async()=>{
-        const text=message.trim();
-        if (!text || busy) return;
-        setMessage("");
-        setBusy(true);
-        const history=messages.filter(m=>m.sender==="user").slice(-4).map(m=>({type:"user",text:m.text}));
-        setMessages(prev=>[...prev,{sender:"user",text}]);
-        try {
-            const {data}=await axios.post(API_BASE_URL+"/api/chat",{message:text,history},{
-                timeout:18000, headers:token?{Authorization:"Bearer "+token}:{}
-            });
-            setMessages(prev=>[...prev,{sender:"bot",text:data.reply || "No reply. Please retry.",products:data.products}]);
-        } catch(err){
-            setMessages(prev=>[...prev,{sender:"bot",text:err.response?.data?.reply || "Chat unavailable. Check backend connection and retry."}]);
-        } finally { setBusy(false); }
-    };
-    return (
-        <>
-            {/* Floating Button */}
-
-            <div
-                onClick={() => setOpen(!open)}
-                style={{
-                    position: "fixed",
-                    bottom: "20px",
-                    right: "20px",
-                    width: "60px",
-                    height: "60px",
-                    borderRadius: "50%",
-                    background: "black",
-                    color: "white",
-                    display: "flex",
-                    justifyContent: "center",
-                    alignItems: "center",
-                    cursor: "pointer",
-                    zIndex: 999
-                }}
-            >
-                💬
-            </div>
-
-            {/* Chat Window */}
-
-            {
-                open && (
-
-                    <div
-                        style={{
-                            position: "fixed",
-                            bottom: "90px",
-                            right: "20px",
-                            width: "min(350px, calc(100vw - 32px))",
-                            height: "min(430px, 75dvh)",
-                            background: "white",
-                            borderRadius: "10px",
-                            boxShadow: "0 0 10px rgba(0,0,0,0.2)",
-                            display: "flex",
-                            flexDirection: "column",
-                            zIndex: 999
-                        }}
-                    >
-
-                        <div
-                            style={{
-                                background: "black",
-                                color: "white",
-                                padding: "15px",
-                                borderRadius: "8px",
-                            }}
-                        >
-                            ShopEase Assistant {busy && " · Searching…"}
-                        </div>
-
-                        <div ref={box} aria-live="polite" style={{flex: 1,
-                                padding: "10px",
-                                overflowY: "auto"
-                            }}
-                        >
-
-                            {
-                                messages.map((msg, index) => (
-
-                                    <div
-                                        key={index}
-                                        style={{
-                                            textAlign:
-                                                msg.sender === "user"
-                                                    ? "right"
-                                                    : "left",
-                                            marginBottom: "10px"
-                                        }}
-                                    >
-
-                                        <span
-                                            style={{
-                                                background:
-                                                    msg.sender === "user"
-                                                        ? "#007bff"
-                                                        : "#eee",
-
-                                                color:
-                                                    msg.sender === "user"
-                                                        ? "white"
-                                                        : "black",
-
-                                                padding: "8px 12px",
-
-                                                borderRadius: "10px",
-
-                                                display: "inline-block"
-                                            }}
-                                        >
-                                            <span style={{whiteSpace:"pre-line",overflowWrap:"anywhere"}}>{msg.text}</span>
-                                            {msg.products?.map(p=><div key={p._id}><Link onClick={()=>setOpen(false)} to={"/product/"+p._id}>View {p.name} →</Link></div>)}
-                                        </span>
-
-                                    </div>
-
-                                ))
-                            }
-
-                        </div>
-
-                        <div
-                            style={{
-                                display: "flex",
-                                padding: "10px",
-                                borderTop: "1px solid #ddd"
-                            }}
-                        >
-
-                            <input
-                                type="text" maxLength={400}
-
-                                placeholder="Ask something..."
-
-                                value={message}
-
-                                onChange={(e) =>
-                                    setMessage(e.target.value)
-                                }
-
-                                onKeyDown={(e) => {
-                                    if (e.key === "Enter") {
-                                        sendMessage();
-                                    }
-                                }}
-
-                                style={{
-                                    flex: 1,
-                                    padding: "10px"
-                                }}
-                            />
-                            
-
-                            <button disabled={busy || !message.trim()}
-                                onClick={sendMessage}
-
-                                style={{
-                                    marginLeft: "10px"
-                                }}
-                            >
-                                Send
-                            </button>
-
-                        </div>
-
-                    </div>
-
-                )
-            }
-
-        </>
-    );
-};
-
-export default ChatBot;
+import {useState,useRef,useEffect} from 'react'
+import {Link} from 'react-router-dom'
+import {MessageCircle,Send,RotateCcw} from 'lucide-react'
+import {money,api,useStore} from '../config'
+import {Dialog,Picture} from './UI'
+export default function ChatBot(){
+ const [open,show]=useState(false),[text,set]=useState(''),[messages,update]=useState([]),[busy,wait]=useState(false)
+ const {user}=useStore()
+ const box=useRef()
+ useEffect(()=>{if(box.current)box.current.scrollTop=box.current.scrollHeight},[messages,busy,open])
+ async function ask(value){
+ const message=value.trim()
+ if(!message||busy)return
+ set('');wait(true)
+ const previous=messages.findLast(m=>m.products?.length)?.products.map(p=>p._id)||[]
+ update(old=>[...old.slice(-14),{message}])
+ try{const answer=await api('chat','POST',{message,previous});update(old=>[...old,answer])}
+ catch{update(old=>[...old,{retry:message}])}finally{wait(false)}
+ }
+ return <>
+ <button className="launcher" aria-label="Shopping assistant" onClick={()=>show(true)}><MessageCircle fill="white" size={24}/></button>
+ {open&&<Dialog close={()=>show(false)} title="Shopping assistant" styleName="chat"><div className="conversation" ref={box} aria-live="polite">
+ <div className="bubble">What are you looking for? Ask in English, Hindi or Hinglish.</div>
+ {messages.map((m,i)=><div className={m.message?'bubble me':'bubble'} key={i}>{m.message||m.reply}
+ {m.retry&&<button onClick={()=>ask(m.retry)}>Retry</button>}
+ {m.products?.map(p=><Link className="mini" key={p._id} onClick={()=>show(false)} to={'/product/'+p._id}><Picture src={p.image}/><span>{p.name}<small>{money(p.price)} · {p.stock} left</small></span></Link>)}
+ {m.orders?.map(o=><Link className="mini" key={o._id} onClick={()=>show(false)} to={'/order/'+o._id}>#{o._id.slice(-6)} · {o.isDelivered?'Delivered':o.status} →</Link>)}
+ {m.products?.length>0&&<small>{m.source==='gemini'?'Ranked by Gemini':'Store search'}</small>}
+ </div>)}
+ {busy&&<div className="bubble typing">Checking the store…</div>}</div>
+ <div className="prompts">{[...(messages.some(m=>m.products?.length)?['Cheapest?','Compare these']:['Phones under ₹70,000','Music essentials']),...(user?['My orders']:[])].map(q=><button className="outline" key={q} onClick={()=>ask(q)} disabled={busy}>{q}</button>)}</div>
+ <form className="row" onSubmit={e=>{e.preventDefault();ask(text)}}><button aria-label="Clear conversation" className="icon" type="button" disabled={busy} onClick={()=>{update([]);set('')}}><RotateCcw size={18}/></button><input autoFocus maxLength="400" aria-label="Message" placeholder="Ask a question…" value={text} onChange={e=>set(e.target.value)}/><button aria-label="Send" disabled={busy||!text.trim()}><Send size={18}/></button></form>
+ </Dialog>}</>
+}

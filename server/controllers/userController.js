@@ -1,95 +1,27 @@
-const User = require('../models/User');
-const axios = require('axios');
-
-const getAllUsers = async (req, res) => {
-  try {
-    const users = await User.find({}).select('-password');
-    res.json(users);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
-
-const deleteUser = async (req, res) => {
-  try {
-    const user = await User.findById(req.params.id);
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
-    }
-    if (user.isAdmin) {
-      return res.status(400).json({ message: 'Cannot delete admin user' });
-    }
-    await user.deleteOne();
-    res.json({ message: 'User removed' });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
-
-const getUserById = async (req, res) => {
-  try {
-    const user = await User.findById(req.params.id).select('-password');
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
-    }
-    res.json(user);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
-
-const savePushToken = async (req, res) => {
-  try {
-    const { token } = req.body;
-    const user = await User.findById(req.user._id);
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
-    }
-    user.pushToken = token || "";
-    await user.save();
-    res.json({ message: 'Push token saved successfully' });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
-
-const broadcastPushNotification = async (req, res) => {
-  try {
-    const { title, body, screen } = req.body;
-    if (!title || !body) {
-      return res.status(400).json({ message: 'Title and body are required' });
-    }
-
-    const users = await User.find({ pushToken: { $ne: "" } }).select('pushToken');
-    const tokens = users.map(u => u.pushToken).filter(t => t && t.startsWith('ExponentPushToken'));
-
-    if (tokens.length === 0) {
-      return res.json({ message: 'No registered push tokens found to send' });
-    }
-
-    const messages = tokens.map(token => ({
-      to: token,
-      sound: 'default',
-      title: title,
-      body: body,
-      data: { screen: screen || 'Home' }
-    }));
-
-    const response = await axios.post('https://exp.host/--/api/v2/push/send', messages, {
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept-Encoding': 'gzip, deflate',
-        'Accept': 'application/json'
-      }
-    });
-
-    res.json({
-      message: `Successfully sent broadcast to ${tokens.length} devices`,
-      expoResponse: response.data
-    });
-  } catch (error) {
-    res.status(500).json({ message: error.response?.data || error.message });
-  }
-};
-
-module.exports = { getAllUsers, deleteUser, getUserById, savePushToken, broadcastPushNotification };
+const User=require('../models/User')
+const {line,found,fail}=require('../lib')
+const fields='name email isAdmin disabled verified createdAt'
+exports.getAllUsers=async(req,res)=>res.json(await User.find().select(fields))
+exports.getUserById=async(req,res)=>res.json(found(await User.findById(req.params.id).select(fields)))
+exports.deleteUser=async(req,res)=>{
+ const user=found(await User.findById(req.params.id))
+ if(user.isAdmin)fail(403,'Admin accounts are protected')
+ await User.updateOne({_id:user._id,isAdmin:{$ne:true}},{$set:{disabled:req.method==='DELETE'},$inc:{version:1}})
+ res.json({ok:true})
+}
+exports.savePushToken=async(req,res)=>{
+ req.user.pushToken=line(200).regex(/^(Expo(nent)?PushToken)\[[\w-]+\]$/).parse(req.body.token)
+ await req.user.save()
+ res.json({ok:true})
+}
+exports.broadcastPushNotification=async(req,res)=>{
+ const tokens=await User.distinct('pushToken',{pushToken:/^Expo(nent)?PushToken\[/,disabled:{$ne:true}})
+ const title=line(80).parse(req.body.title),body=line(300).parse(req.body.body),screen=line(50).parse(req.body.screen||'Home')
+ let accepted=0
+ for(let i=0;i<tokens.length;i+=100){
+ const messages=tokens.slice(i,i+100).map(to=>({to,title,body,data:{screen}}))
+ const r=await require('axios').post('https://exp.host/--/api/v2/push/send',messages,{timeout:8000})
+ accepted+=r.data.data.filter(t=>t.status==='ok').length
+ }
+ res.json({accepted,requested:tokens.length})
+}

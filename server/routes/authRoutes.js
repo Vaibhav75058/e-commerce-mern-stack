@@ -1,10 +1,16 @@
-const express = require('express');
-const router = express.Router();
-const { registerUser, loginUser, forgotPassword, resetPassword } = require('../controllers/authController');
-
-router.post('/register', registerUser);
-router.post('/login', loginUser);
-router.post('/forgot-password', forgotPassword);
-router.post('/reset-password', resetPassword);
-
-module.exports = router;
+const router=require('express').Router()
+const c=require('../controllers/authController')
+const {protect}=require('../middleware/authMiddleware')
+const {limit}=require('../lib')
+router.get('/session',c.session)
+router.post('/logout',c.logout)
+router.put('/profile',protect,c.update)
+router.use(limit(20,900000))
+router.post('/register',c.registerUser)
+router.post('/login',c.loginUser)
+router.post('/resend',c.requestLink('verify'))
+router.post('/verify',c.consume('verify'))
+router.post('/forgot-password',c.requestLink('reset'))
+router.post('/reset-password',c.consume('reset'))
+router.post('/google',c.google)
+module.exports=router

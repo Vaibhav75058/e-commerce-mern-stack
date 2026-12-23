@@ -1,107 +1,47 @@
-import { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import axios from 'axios';
-import { useAuth } from '../context/AuthContext';
-import { API_BASE_URL } from '../config';
-
-const OrderDetail = () => {
-  const [order, setOrder] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  const { id } = useParams();
-  const { user } = useAuth();
-
-  useEffect(() => {
-    const fetchOrder = async () => {
-      try {
-        const config = { headers: { Authorization: `Bearer ${user.token}` } };
-        const { data } = await axios.get(`${API_BASE_URL}/api/orders/${id}`, config);
-        setOrder(data);
-        setLoading(false);
-      } catch (error) {
-        console.error(error);
-        setLoading(false);
-      }
-    };
-    fetchOrder();
-  }, [id]);
-
-  if (loading) return <h2 style={{ textAlign: 'center', marginTop: '2rem' }}>Loading...</h2>;
-  if (!order) return <h2 style={{ textAlign: 'center', marginTop: '2rem' }}>Order not found</h2>;
-
-  return (
-    <div style={{ padding: '2rem', maxWidth: '800px', margin: '0 auto' }}>
-      <div style={{ background: '#e8f5e9', padding: '1rem', borderRadius: '10px', textAlign: 'center', marginBottom: '1.5rem' }}>
-        <h2 style={{ color: '#2e7d32', margin: 0 }}>✅ Order Placed Successfully!</h2>
-        <p style={{ color: '#666', margin: '0.5rem 0 0' }}>Order ID: {order._id}</p>
-      </div>
-
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: '1fr 1fr',
-        gap: '1rem',
-        marginBottom: '1.5rem',
-      }}>
-        <div style={{ background: 'white', padding: '1.5rem', borderRadius: '10px', boxShadow: '0 2px 10px rgba(0,0,0,0.08)' }}>
-          <h3 style={{ color: '#1a1a2e', margin: '0 0 0.5rem' }}>📍 Shipping Address</h3>
-          <p>Address: {order.shippingAddress.address}</p>
-          <p>City: {order.shippingAddress.city}</p>
-          <p>Pincode: {order.shippingAddress.pincode}</p>
-          <p>Phone: {order.shippingAddress.phone}</p>
-          <p style={{
-            background: order.isDelivered ? '#e8f5e9' : '#fff3e0',
-            color: order.isDelivered ? '#2e7d32' : '#e65100',
-            padding: '0.5rem',
-            borderRadius: '5px',
-            textAlign: 'center',
-            marginTop: '0.5rem',
-          }}>
-            {order.isDelivered ? '✅ Delivered' : '⏳ Not Delivered Yet'}
-          </p>
-        </div>
-
-        <div style={{ background: 'white', padding: '1.5rem', borderRadius: '10px', boxShadow: '0 2px 10px rgba(0,0,0,0.08)' }}>
-          <h3 style={{ color: '#1a1a2e', margin: '0 0 0.5rem' }}>🧾 Order Status</h3>
-          <p><strong>Status:</strong> {order.status}</p>
-          <p><strong>Date:</strong> {new Date(order.createdAt).toLocaleDateString()}</p>
-          <p style={{ fontSize: '1.5rem', fontWeight: 'bold', color: '#e94560', marginTop: '1rem' }}>
-            Total: ₹{order.totalPrice}
-          </p>
-        </div>
-      </div>
-
-      <div style={{ background: 'white', padding: '1.5rem', borderRadius: '10px', boxShadow: '0 2px 10px rgba(0,0,0,0.08)' }}>
-        <h3 style={{ color: '#1a1a2e' }}>📦 Order Items</h3>
-        {order.orderItems.map((item, index) => (
-          <div key={index} style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '1rem',
-            padding: '0.8rem 0',
-            borderBottom: index < order.orderItems.length - 1 ? '1px solid #eee' : 'none',
-          }}>
-            <img src={item.image} alt={item.name} style={{ width: '60px', height: '60px', objectFit: 'cover', borderRadius: '8px' }} />
-            <div style={{ flex: 1 }}>
-              <p style={{ margin: 0, fontWeight: '500' }}>{item.name}</p>
-              <p style={{ margin: '0.2rem 0 0', color: '#666', fontSize: '0.9rem' }}>Qty: {item.qty}</p>
-            </div>
-            <p style={{ fontWeight: 'bold', color: '#e94560' }}>₹{item.price * item.qty}</p>
-          </div>
-        ))}
-      </div>
-
-      <div style={{ textAlign: 'center', marginTop: '2rem' }}>
-        <Link to='/' style={{
-          background: '#e94560',
-          color: 'white',
-          padding: '0.8rem 2rem',
-          borderRadius: '8px',
-          textDecoration: 'none',
-          fontWeight: '600',
-        }}>Continue Shopping</Link>
-      </div>
-    </div>
-  );
-};
-
-export default OrderDetail;
+import {Link,useParams} from 'react-router-dom'
+import {useEffect,useState} from 'react'
+import {api,base,money,date,useLoad,useStore} from '../config'
+import {Picture,Load} from '../components/UI'
+import {Totals} from './Cart'
+import {openPayment} from '../payment'
+const transitions={Processing:'Packed',Packed:'Shipped',Shipped:'Out for Delivery','Out for Delivery':'Delivered'}
+export default function Detail(){
+ const {id}=useParams()
+ const result=useLoad('orders/'+id)
+ return <Load result={result}>{order=><Order o={order} reload={result.reload}/>}</Load>
+}
+function Order({o,reload}){
+ const {user,notify,refresh}=useStore()
+ const [busy,wait]=useState(false)
+ const path='orders/'+o._id
+ const next=transitions[o.status]
+ const owner=o.user===user._id
+ useEffect(()=>{
+ window.addEventListener('payment',reload)
+ const t=o.paymentStatus==='Pending'?setInterval(reload,15000):null
+ return ()=>{window.removeEventListener('payment',reload);clearInterval(t)}
+ },[reload,o.paymentStatus])
+ async function act(action,body){
+ wait(true)
+ try{await api(path+'/'+action,action==='refresh'?'POST':'PUT',body);reload();refresh()}catch(e){notify(e.message)}finally{wait(false)}
+ }
+ const a=o.shippingAddress
+ return <div className="wrap content"><div className="row"><h1>Order #{o._id.slice(-6)}</h1><Link to={user.isAdmin?'/admin?tab=Orders':'/myorders'}>All orders</Link></div>
+ <div className="split checkout"><div className="stack">
+ <h2>{o.status}</h2><div className="timeline">{(o.timeline?.length?o.timeline:[{status:o.status,at:o.deliveredAt||o.createdAt}]).map((entry,i)=><div className="row" key={i}>{entry.status}<small>{date(entry.at)}</small></div>)}</div>
+ {o.tracking?.number&&<p>{o.tracking.carrier} · {o.tracking.number} {o.tracking.url&&<a target="_blank" rel="noreferrer" href={o.tracking.url}>Track parcel ↗</a>}</p>}
+ <h2>Deliver to</h2><p>{[a.fullName,a.address,a.city,a.state,a.pincode,a.phone].filter(Boolean).join(', ')}</p>
+ {user.isAdmin&&next&&<form key={next} className="panel stack" onSubmit={e=>{e.preventDefault();const values=Object.fromEntries(new FormData(e.target));act('status',{status:next,tracking:values,collected:!!values.collected})}}>
+ {next==='Shipped'&&<><label>Carrier<input required name="carrier"/></label><label>Tracking number<input required name="number"/></label><label>Tracking URL<input name="url" type="url" placeholder="https://"/></label></>}
+ {next==='Delivered'&&!o.isPaid&&<label className="check"><input type="checkbox" required name="collected"/>Payment collected</label>}
+ <button disabled={busy}>Mark {next}</button></form>}
+ </div>
+ <aside className="panel stack"><h2>Order summary</h2>
+ {o.orderItems.map(i=><div key={i._id} className="mini"><Picture src={i.image}/>{i.name} {i.variant} × {i.qty}<strong>{money(i.price*i.qty)}</strong></div>)}
+ {o.totals?.total!=null?<Totals totals={o.totals}/>:<strong>Total {money(o.totalPrice)}</strong>}
+ <p>{o.method} · {o.paymentStatus||(o.isPaid?'Paid':'Payment unconfirmed')}</p>
+ {o.paymentStatus==='Pending'&&<><p>Reserved until {new Date(o.expiresAt).toLocaleTimeString()}</p><button disabled={busy} onClick={()=>act('refresh',{})}>Check payment</button>{o.keyId&&owner&&<button onClick={()=>openPayment(o,reload,notify)}>Retry test payment</button>}</>}
+ {o.isDelivered?<a className="btn" href={base+'/'+path+'/invoice'}>Download invoice</a>:!o.isPaid&&['Processing','Awaiting payment'].includes(o.status)&&<button className="outline" disabled={busy} onClick={()=>confirm('Cancel this order?')&&act('cancel',{})}>Cancel order</button>}
+ {o.status==='Cancelled'&&<Link to="/shop">Shop again</Link>}
+ </aside></div></div>
+}

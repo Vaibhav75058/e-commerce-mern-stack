@@ -1,0 +1,6 @@
+const {Schema,model}=require('mongoose')
+const make=(name,fields)=>model(name,new Schema(fields,{timestamps:true}))
+exports.Media=make('Media',{bytes:Buffer})
+exports.Audit=make('Audit',{actor:String,action:String})
+exports.Ticket=make('Ticket',{user:Schema.Types.ObjectId,email:String,message:String,reply:String})
+exports.Coupon=make('Coupon',{code:{type:String,unique:true},percent:Number,minimum:Number,expires:Date,active:Boolean})

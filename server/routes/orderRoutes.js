@@ -1,86 +1,17 @@
-const express = require('express');
-
-const router = express.Router();
-
-const {
-
-  createOrder,
-
-  getMyOrders,
-
-  getOrderById,
-
-  getAllOrders,
-
-  updateOrderToDelivered,
-
-  updateOrderStatus,
-
-} = require('../controllers/orderController');
-
-const {
-
-  protect,
-
-  isAdmin,
-
-} = require('../middleware/authMiddleware');
-
-router
-  .route('/')
-
-  .post(
-    protect,
-    createOrder
-  )
-
-  .get(
-    protect,
-    isAdmin,
-    getAllOrders
-  );
-
-router
-  .route('/myorders')
-
-  .get(
-    protect,
-    getMyOrders
-  );
-
-router
-  .route('/:id')
-
-  .get(
-    protect,
-    getOrderById
-  );
-
-router
-  .route('/:id/deliver')
-
-  .put(
-
-    protect,
-
-    isAdmin,
-
-    updateOrderToDelivered
-
-  );
-
-/* REAL ORDER STATUS UPDATE */
-
-router.put(
-
-  '/:id/status',
-
-  protect,
-
-  isAdmin,
-
-  updateOrderStatus
-
-);
-
-module.exports = router;
+const router=require('express').Router()
+const {protect,isAdmin}=require('../middleware/authMiddleware')
+const c=require('../controllers/orderController')
+const {limit}=require('../lib')
+router.use(protect)
+router.post('/quote',c.quote)
+router.post('/',limit(15),c.createOrder)
+router.get('/',isAdmin,c.getAllOrders)
+router.get('/myorders',c.getMyOrders)
+router.get('/:id',c.getOrderById)
+router.put('/:id/status',isAdmin,c.status)
+router.put('/:id/deliver',isAdmin,c.status)
+router.put('/:id/cancel',c.cancel)
+router.post('/:id/verify',limit(12),c.verify)
+router.post('/:id/refresh',limit(12),c.refresh)
+router.get('/:id/invoice',c.invoice)
+module.exports=router
